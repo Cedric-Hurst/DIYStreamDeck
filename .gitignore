@@ -1,0 +1,4 @@
+# Ignore local environment secrets
+.env
+!.env.example
+
