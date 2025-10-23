@@ -1,5 +1,6 @@
 # pages/media_page.py
 import customtkinter as ctk
+import os
 from pycaw.pycaw import AudioUtilities, IAudioEndpointVolume, ISimpleAudioVolume
 from comtypes import CLSCTX_ALL
 from icons import load_ctk_icons
@@ -30,17 +31,18 @@ class MediaPage(ctk.CTkFrame):
         # Playback controls row (above mixer)
         self.controls = ctk.CTkFrame(center, fg_color=("#2a2a2a", "#202020"), corner_radius=12)
         self.controls.pack(fill="x", padx=20, pady=(0, 10))
+        # lock controls row height to avoid layout jank during hover
+        self.controls.configure(height=64)
+        self.controls.pack_propagate(False)
         self.controls.grid_columnconfigure((0, 1, 2, 3, 4, 5), weight=1)
 
         def icon(parent, key, cmd, col):
             img_norm = self.ctk_icons[key]
-            img_hover = self.ctk_icons.get(f"{key}_hover", img_norm)
             lbl = ctk.CTkLabel(parent, image=img_norm, text="")
-            lbl.bind("<Enter>", lambda e, l=lbl, img=img_hover: l.configure(image=img))
-            lbl.bind("<Leave>", lambda e, l=lbl, img=img_norm: l.configure(image=img))
+            # Remove hover image swap; keep simple press/release bounce
             lbl.bind("<ButtonPress-1>", lambda e, l=lbl: l.grid_configure(pady=9))
             lbl.bind("<ButtonRelease-1>", lambda e, l=lbl: l.grid_configure(pady=10))
-            # Fire command on release to avoid clashes with press handlers
+            # Fire command on release
             lbl.bind("<ButtonRelease-1>", lambda e: cmd(), add=True)
             lbl.grid(row=0, column=col, padx=10, pady=10)
             return lbl
@@ -49,9 +51,7 @@ class MediaPage(ctk.CTkFrame):
         icon(self.controls, "replay_30", lambda: self.send_command("media_rewind_30"), 0)
         icon(self.controls, "replay_10", lambda: self.send_command("media_rewind_10"), 1)
         self.play_btn = ctk.CTkLabel(self.controls, image=self.ctk_icons["play_pause"], text="")
-        # hover + press effects for play/pause
-        self.play_btn.bind("<Enter>", lambda e: self.play_btn.configure(image=self.ctk_icons.get("play_pause_hover", self.ctk_icons["play_pause"])) )
-        self.play_btn.bind("<Leave>", lambda e: self.play_btn.configure(image=self.ctk_icons["play_pause"]))
+        # Remove hover swap; keep simple press bounce
         self.play_btn.bind("<ButtonPress-1>", lambda e: self.play_btn.grid_configure(pady=9))
         self.play_btn.bind("<ButtonRelease-1>", lambda e: self.play_btn.grid_configure(pady=10))
         self.play_btn.bind("<ButtonRelease-1>", lambda e: self._on_play_pause(), add=True)
@@ -72,18 +72,21 @@ class MediaPage(ctk.CTkFrame):
         self.master_volume = interface.QueryInterface(IAudioEndpointVolume)
         master_level = self.master_volume.GetMasterVolumeLevelScalar() * 100
 
-        master_tile = ctk.CTkFrame(self.mixer_frame, fg_color=("#2f2f2f", "#1c1c1c"), corner_radius=15)
+        # Use fixed tile size to keep uniform slider areas
+        master_tile = ctk.CTkFrame(self.mixer_frame, fg_color=("#2f2f2f", "#1c1c1c"), corner_radius=15, width=120, height=240)
         master_tile.grid(row=0, column=0, padx=12, pady=12, sticky="nsew")
+        master_tile.grid_propagate(False)
 
         master_label = ctk.CTkLabel(master_tile, text="Master", font=("Segoe UI", 13, "bold"))
         master_label.pack(pady=(10, 4))
 
+        # Keep master slider height consistent with app sliders
         self.master_slider = ctk.CTkSlider(
             master_tile,
             orientation="vertical",
             from_=0,
             to=100,
-            height=160,
+            height=140,
             width=22,
             button_color="#00bfff",
             progress_color="#0078d7",
@@ -94,7 +97,16 @@ class MediaPage(ctk.CTkFrame):
         self.master_slider.pack(pady=(5, 5))
 
         self.master_value_label = ctk.CTkLabel(master_tile, text=f"{int(master_level)}%", font=("Segoe UI", 12))
-        self.master_value_label.pack(pady=(0, 8))
+        self.master_value_label.pack(pady=(0, 4))
+
+        # Master mute toggle
+        self.master_mute_btn = ctk.CTkButton(
+            master_tile,
+            text="Mute" if not self.master_volume.GetMute() else "Unmute",
+            width=80,
+            command=self.toggle_master_mute,
+        )
+        self.master_mute_btn.pack(pady=(0, 8))
 
         # === App Volume Tiles ===
         self.app_frame = ctk.CTkFrame(self.mixer_frame, fg_color=("#2a2a2a", "#202020"), corner_radius=15)
@@ -114,6 +126,16 @@ class MediaPage(ctk.CTkFrame):
         except Exception as e:
             print(f"Error updating master volume: {e}")
 
+    def toggle_master_mute(self):
+        try:
+            is_muted = bool(self.master_volume.GetMute())
+            self.master_volume.SetMute(not is_muted, None)
+            self.master_mute_btn.configure(text="Unmute" if not is_muted else "Mute")
+            # Inform server
+            self.send_command(f"set_master_mute_{1 if not is_muted else 0}")
+        except Exception as e:
+            print(f"Error toggling master mute: {e}")
+
     # Refresh App Volume Sliders
     def refresh_app_sliders(self):
         for widget in self.app_frame.winfo_children():
@@ -128,15 +150,18 @@ class MediaPage(ctk.CTkFrame):
                 continue
 
             app_name = session.Process.name()
+            display_name = os.path.splitext(app_name)[0]
             try:
                 vol_iface = session._ctl.QueryInterface(ISimpleAudioVolume)
                 level = vol_iface.GetMasterVolume() * 100
 
                 # App tile
-                tile = ctk.CTkFrame(self.app_frame, fg_color=("#2f2f2f", "#1c1c1c"), corner_radius=15)
+                # Fixed-size tiles to keep all sliders uniform
+                tile = ctk.CTkFrame(self.app_frame, fg_color=("#2f2f2f", "#1c1c1c"), corner_radius=15, width=120, height=240)
                 tile.grid(row=0, column=col, padx=10, pady=12, sticky="nsew")
+                tile.grid_propagate(False)
 
-                lbl_name = ctk.CTkLabel(tile, text=app_name, font=("Segoe UI", 12))
+                lbl_name = ctk.CTkLabel(tile, text=display_name, font=("Segoe UI", 12), wraplength=100, justify="center")
                 lbl_name.pack(pady=(10, 4))
 
                 slider = ctk.CTkSlider(
@@ -155,9 +180,23 @@ class MediaPage(ctk.CTkFrame):
                 slider.pack(pady=(5, 5))
 
                 lbl_value = ctk.CTkLabel(tile, text=f"{int(level)}%", font=("Segoe UI", 11))
-                lbl_value.pack(pady=(0, 8))
+                lbl_value.pack(pady=(0, 4))
 
-                self.app_sliders[app_name.lower()] = (slider, vol_iface, lbl_value)
+                # App mute toggle
+                is_muted = False
+                try:
+                    is_muted = bool(vol_iface.GetMute())
+                except Exception:
+                    pass
+                mute_btn = ctk.CTkButton(
+                    tile,
+                    text="Unmute" if is_muted else "Mute",
+                    width=80,
+                    command=lambda app=app_name: self.toggle_app_mute(app),
+                )
+                mute_btn.pack(pady=(0, 8))
+
+                self.app_sliders[app_name.lower()] = (slider, vol_iface, lbl_value, mute_btn)
                 col += 1
             except Exception as e:
                 print(f"Skipping {app_name}: {e}")
@@ -166,13 +205,29 @@ class MediaPage(ctk.CTkFrame):
     def update_app_volume(self, app_name, val):
         app_key = app_name.lower()
         if app_key in self.app_sliders:
-            slider, vol_iface, lbl = self.app_sliders[app_key]
+            slider, vol_iface, lbl, *_rest = self.app_sliders[app_key]
             try:
                 vol_iface.SetMasterVolume(float(val) / 100, None)
                 lbl.configure(text=f"{int(float(val))}%")
-                self.send_command(f"set_app_volume_{app_name.replace('.exe', '')}_{int(float(val))}")
+                clean_name = os.path.splitext(app_name)[0]
+                self.send_command(f"set_app_volume_{clean_name}_{int(float(val))}")
             except Exception as e:
                 print(f"Error updating {app_name}: {e}")
 
+    def toggle_app_mute(self, app_name):
+        app_key = app_name.lower()
+        if app_key in self.app_sliders:
+            try:
+                slider, vol_iface, lbl, mute_btn = self.app_sliders[app_key]
+                is_muted = bool(vol_iface.GetMute())
+                vol_iface.SetMute(not is_muted, None)
+                mute_btn.configure(text="Unmute" if not is_muted else "Mute")
+                # Inform server
+                clean_name = os.path.splitext(app_name)[0]
+                self.send_command(f"set_app_mute_{clean_name}_{1 if not is_muted else 0}")
+            except Exception as e:
+                print(f"Error toggling mute for {app_name}: {e}")
+
     def _on_play_pause(self):
         self.send_command("media_play_pause")
+

@@ -90,6 +90,44 @@ def handle_command(command):
         except Exception as e:
             return f"Error setting app volume: {e}"
 
+    # --- Master Mute Handler ---
+    elif command.startswith("set_master_mute_"):
+        try:
+            mute_flag = command.replace("set_master_mute_", "").strip()
+            mute = bool(int(mute_flag)) if mute_flag.isdigit() else (mute_flag.lower() in ("true", "on", "yes", "y"))
+            devices = AudioUtilities.GetSpeakers()
+            interface = devices.Activate(IAudioEndpointVolume._iid_, CLSCTX_ALL, None)
+            volume = interface.QueryInterface(IAudioEndpointVolume)
+            volume.SetMute(mute, None)
+            return "Master muted" if mute else "Master unmuted"
+        except Exception as e:
+            return f"Error setting master mute: {e}"
+
+    # --- Per-App Mute Handler ---
+    elif command.startswith("set_app_mute_"):
+        try:
+            # Command format: set_app_mute_<appname>_<0|1>
+            parts = command.split("_")
+            if len(parts) < 4:
+                return "Invalid app mute command format"
+
+            app_name = parts[3]
+            mute_flag = parts[-1]
+            mute = bool(int(mute_flag)) if mute_flag.isdigit() else (mute_flag.lower() in ("true", "on", "yes", "y"))
+
+            sessions = AudioUtilities.GetAllSessions()
+            for session in sessions:
+                if not session.Process:
+                    continue
+                process_name = session.Process.name().lower().replace(".exe", "")
+                if process_name == app_name.lower():
+                    volume = session._ctl.QueryInterface(ISimpleAudioVolume)
+                    volume.SetMute(mute, None)
+                    return f"{app_name} muted" if mute else f"{app_name} unmuted"
+            return f"No active session found for {app_name}"
+        except Exception as e:
+            return f"Error setting app mute: {e}"
+
     elif command == "open_notepad":
         if platform.system() == "Windows":
             subprocess.Popen(["notepad.exe"])
