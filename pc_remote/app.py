@@ -31,7 +31,7 @@ class RemoteApp:
             pass
         theme = os.getenv("THEME", "darkly")
         self.app = ttk.Window(title="PC Remote", themename=theme)
-        self.app.geometry("800x480")
+        self.app.geometry("1024x600")
         self.is_fullscreen = True
         self.app.attributes("-fullscreen", self.is_fullscreen)
 

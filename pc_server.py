@@ -538,6 +538,22 @@ def _handle_structured(cmd: str, args: dict | None):
             user32.mouse_event(MOUSEEVENTF_WHEEL, 0, 0, int(dy) * 120, 0)
             return f"Scrolled {dy}"
 
+        if cmd == "key_down":
+            k = str(args.get("key", "")).strip()
+            vk = key_vk_for(k)
+            if vk is None:
+                return "Invalid key"
+            user32.keybd_event(vk, 0, 0, 0)
+            return f"Down {k}"
+
+        if cmd == "key_up":
+            k = str(args.get("key", "")).strip()
+            vk = key_vk_for(k)
+            if vk is None:
+                return "Invalid key"
+            user32.keybd_event(vk, 0, KEYEVENTF_KEYUP, 0)
+            return f"Up {k}"
+
         if cmd == "key_press":
             k = str(args.get("key", "")).strip()
             vk = key_vk_for(k)
