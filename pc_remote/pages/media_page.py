@@ -7,13 +7,14 @@ from icons import load_ctk_icons
 
 
 class MediaPage(ctk.CTkFrame):
-    def __init__(self, parent, icons, send_command, show_page):
+    def __init__(self, parent, icons, send_command, show_page, scale: float = 1.0):
         super().__init__(parent)
         self.icons = icons
         self.ctk_icons = load_ctk_icons()
         self.send_command = send_command
         self.show_page = show_page
         self.app_sliders = {}
+        self.scale = max(0.8, float(scale or 1.0))
 
         # Style / layout
         self.configure(fg_color=("#1e1e1e", "#121212"))
@@ -30,9 +31,10 @@ class MediaPage(ctk.CTkFrame):
 
         # Playback controls row (above mixer)
         self.controls = ctk.CTkFrame(center, fg_color=("#2a2a2a", "#202020"), corner_radius=12)
-        self.controls.pack(fill="x", padx=20, pady=(0, 10))
+        pad = int(12 * self.scale)
+        self.controls.pack(fill="x", padx=pad, pady=(0, int(8 * self.scale)))
         # lock controls row height to avoid layout jank during hover
-        self.controls.configure(height=64)
+        self.controls.configure(height=int(64 * self.scale))
         self.controls.pack_propagate(False)
         self.controls.grid_columnconfigure((0, 1, 2, 3, 4, 5), weight=1)
 
@@ -44,7 +46,7 @@ class MediaPage(ctk.CTkFrame):
             lbl.bind("<ButtonRelease-1>", lambda e, l=lbl: l.grid_configure(pady=10))
             # Fire command on release
             lbl.bind("<ButtonRelease-1>", lambda e: cmd(), add=True)
-            lbl.grid(row=0, column=col, padx=10, pady=10)
+            lbl.grid(row=0, column=col, padx=int(10 * self.scale), pady=int(10 * self.scale))
             return lbl
 
         # Order: rewind30, rewind10, play/pause, fwd10, fwd30, next
@@ -62,7 +64,7 @@ class MediaPage(ctk.CTkFrame):
 
         # Main Volume Mixer Row
         self.mixer_frame = ctk.CTkFrame(center, fg_color=("#2a2a2a", "#202020"), corner_radius=15)
-        self.mixer_frame.pack(fill="both", expand=True, padx=20, pady=20)
+        self.mixer_frame.pack(fill="both", expand=True, padx=pad, pady=pad)
         self.mixer_frame.grid_columnconfigure((0, 1, 2, 3, 4, 5, 6), weight=1)
         self.mixer_frame.grid_rowconfigure(0, weight=1)
 
@@ -73,8 +75,8 @@ class MediaPage(ctk.CTkFrame):
         master_level = self.master_volume.GetMasterVolumeLevelScalar() * 100
 
         # Use fixed tile size to keep uniform slider areas
-        master_tile = ctk.CTkFrame(self.mixer_frame, fg_color=("#2f2f2f", "#1c1c1c"), corner_radius=15, width=120, height=240)
-        master_tile.grid(row=0, column=0, padx=12, pady=12, sticky="nsew")
+        master_tile = ctk.CTkFrame(self.mixer_frame, fg_color=("#2f2f2f", "#1c1c1c"), corner_radius=15, width=int(120 * self.scale), height=int(240 * self.scale))
+        master_tile.grid(row=0, column=0, padx=int(12 * self.scale), pady=int(12 * self.scale), sticky="nsew")
         master_tile.grid_propagate(False)
 
         master_label = ctk.CTkLabel(master_tile, text="Master", font=("Segoe UI", 13, "bold"))
@@ -86,8 +88,8 @@ class MediaPage(ctk.CTkFrame):
             orientation="vertical",
             from_=0,
             to=100,
-            height=140,
-            width=22,
+            height=int(140 * self.scale),
+            width=int(22 * self.scale),
             button_color="#00bfff",
             progress_color="#0078d7",
             fg_color="#3a3a3a",
@@ -157,8 +159,8 @@ class MediaPage(ctk.CTkFrame):
 
                 # App tile
                 # Fixed-size tiles to keep all sliders uniform
-                tile = ctk.CTkFrame(self.app_frame, fg_color=("#2f2f2f", "#1c1c1c"), corner_radius=15, width=120, height=240)
-                tile.grid(row=0, column=col, padx=10, pady=12, sticky="nsew")
+                tile = ctk.CTkFrame(self.app_frame, fg_color=("#2f2f2f", "#1c1c1c"), corner_radius=15, width=int(120 * self.scale), height=int(240 * self.scale))
+                tile.grid(row=0, column=col, padx=int(10 * self.scale), pady=int(12 * self.scale), sticky="nsew")
                 tile.grid_propagate(False)
 
                 lbl_name = ctk.CTkLabel(tile, text=display_name, font=("Segoe UI", 12), wraplength=100, justify="center")
@@ -169,8 +171,8 @@ class MediaPage(ctk.CTkFrame):
                     orientation="vertical",
                     from_=0,
                     to=100,
-                    height=140,
-                    width=22,
+                    height=int(140 * self.scale),
+                    width=int(22 * self.scale),
                     button_color="#00aaff",
                     progress_color="#0078d7",
                     fg_color="#3a3a3a",
