@@ -1,21 +1,32 @@
 import json
-import json
+import os
 import tkinter as tk
 from tkinter import filedialog
 import ttkbootstrap as ttk
 from ttkbootstrap.constants import *
 from pathlib import Path
+try:
+    # When running with pc_remote as CWD (modules are top-level)
+    from tiles import add_tile, auto_tiles  # type: ignore
+except Exception:
+    try:
+        # When imported as a package
+        from ..tiles import add_tile, auto_tiles  # type: ignore
+    except Exception:
+        add_tile = None  # type: ignore
+        auto_tiles = None  # type: ignore
 
 
 MACROS_FILE = Path(__file__).resolve().parent.parent / "macros.json"
 
 
 class MacrosPage(ttk.Frame):
-    def __init__(self, parent, icons, show_page, send_command, scale: float = 1.0):
+    def __init__(self, parent, icons, show_page, send_command, scale: float = 1.0, refresh_pages=None):
         super().__init__(parent)
         self.icons = icons
         self.show_page = show_page
         self.send_command = send_command
+        self.refresh_pages = refresh_pages
         self.scale = max(0.8, float(scale or 1.0))
         self._macros = self._load()
 
@@ -28,8 +39,16 @@ class MacrosPage(ttk.Frame):
         left = ttk.Frame(container)
         left.pack(side="left", fill="y")
         ttk.Label(left, text="Macros", font=("Segoe UI", max(12, int(14 * self.scale)), "bold")).pack(anchor="w", pady=(0, 6))
+        # Inline name field for add/rename without popup
+        name_row = ttk.Frame(left)
+        name_row.pack(fill="x", pady=(0, 6))
+        ttk.Label(name_row, text="Name:").pack(side="left", padx=(0,6))
+        self.name_var = ttk.StringVar(value="")
+        self.name_entry = ttk.Entry(name_row, textvariable=self.name_var, width=max(18, int(20 * self.scale)))
+        self.name_entry.pack(side="left")
         self.listbox = tk.Listbox(left, width=max(24, int(28 * self.scale)), height=14)
         self.listbox.pack()
+        self.listbox.bind('<<ListboxSelect>>', lambda e: self._on_select())
         self._refresh_list()
         btns = ttk.Frame(left)
         btns.pack(pady=(6, 0))
@@ -37,6 +56,7 @@ class MacrosPage(ttk.Frame):
         ttk.Button(btns, text="Add", bootstyle=INFO, width=8, command=self._add).pack(side="left", padx=4)
         ttk.Button(btns, text="Rename", bootstyle=SECONDARY, width=8, command=self._rename).pack(side="left", padx=4)
         ttk.Button(btns, text="Delete", bootstyle=DANGER, width=8, command=self._delete).pack(side="left", padx=4)
+        # moved add as tile to builder.pack(side="left", padx=6)
 
         # Right: friendly step builder
         right = ttk.Frame(container)
@@ -99,20 +119,23 @@ class MacrosPage(ttk.Frame):
                 self.send_command(step)
 
     def _add(self):
-        name = self._prompt("Macro Name:")
-        if not name:
-            return
-        steps = self._parse_editor() or []
+        name = (self.name_var.get() or "").strip() or "Macro"
+        steps = list(getattr(self, 'steps', []))
         self._macros.append({"name": name, "steps": steps})
         self._save()
         self._refresh_list()
+        # Clear name field after creation
+        try:
+            self.name_var.set("")
+        except Exception:
+            pass
 
     def _rename(self):
         idx = self.listbox.curselection()
         if not idx:
             return
         m = self._macros[idx[0]]
-        new_name = self._prompt("Rename Macro:", m.get("name", ""))
+        new_name = (self.name_var.get() or "").strip()
         if new_name:
             m["name"] = new_name
         self._save()
@@ -174,7 +197,8 @@ class MacrosPage(ttk.Frame):
             self.seconds_var = ttk.StringVar(value="1.0")
             ttk.Spinbox(self.fields, from_=0, to=30, increment=0.5, textvariable=self.seconds_var, width=6).grid(row=0, column=1, sticky="w")
         self.fields.grid_columnconfigure(1, weight=1)
-        ttk.Button(self.fields, text="Append Step", bootstyle=INFO, command=self._append_step).grid(row=1, column=0, columnspan=3, pady=(6,6))
+        ttk.Button(self.fields, text="Append Step", bootstyle=INFO, command=self._append_step).grid(row=1, column=0, pady=(6,6), padx=4, sticky="w")
+        ttk.Button(self.fields, text="Add as Tile", bootstyle=PRIMARY, command=self._add_tile).grid(row=1, column=1, pady=(6,6), padx=4, sticky="w")
 
     def _append_step(self):
         act = self.action_var.get()
@@ -248,6 +272,93 @@ class MacrosPage(ttk.Frame):
         m["steps"] = list(getattr(self, 'steps', []))
         self._save()
 
+    def _on_select(self):
+        idx = self.listbox.curselection()
+        if not idx:
+            return
+        m = self._macros[idx[0]]
+        # Update name field and steps list
+        try:
+            self.name_var.set(m.get("name", ""))
+        except Exception:
+            pass
+        self._load_steps_from_macro(m)
+    
+    def _add_tile(self):
+        # Oneâ€‘click: convert current builder state into an Auto tile; refresh, toast, navigate
+        name = (self.name_var.get() or "").strip() or "Macro"
+        steps = list(getattr(self, 'steps', []))
+        if not steps:
+            self._toast("No steps to add", ms=1400)
+            return
+        try:
+            add_tile({
+                "page": "Auto",
+                "text": name,
+                "icon": "playback",
+                "style": "PRIMARY",
+                "type": "steps",
+                "steps": steps,
+            })
+        except Exception:
+            self._toast("Failed to add tile", ms=1800)
+            return
+        # Remove macro with the same name
+        try:
+            self._macros = [m for m in self._macros if m.get("name") != name]
+            self._save()
+            self._refresh_list()
+        except Exception:
+            pass
+        # Reset builder and show toast BEFORE any page rebuild destroys widgets
+        self.steps = []
+        try:
+            self._render_steps()
+        except Exception:
+            pass
+        try:
+            if getattr(self, 'listbox', None) and self.listbox.winfo_exists():
+                self.listbox.selection_clear(0, "end")
+        except Exception:
+            pass
+        try:
+            self.name_var.set("")
+        except Exception:
+            pass
+        self._toast("Tile added", ms=1200)
+        # Now refresh app pages and navigate to Apps; avoid touching destroyed widgets after this
+        if callable(self.refresh_pages):
+            try:
+                self.refresh_pages()
+            except Exception:
+                pass
+        try:
+            if callable(self.show_page):
+                self.show_page("AppsPage")
+        except Exception:
+            pass
+
+    def _toast(self, message: str, ms: int = 1500):
+        try:
+            top = tk.Toplevel(self)
+            top.overrideredirect(1)
+            top.attributes("-topmost", True)
+            frm = ttk.Frame(top, padding=10, bootstyle=INFO)
+            frm.pack()
+            ttk.Label(frm, text=message).pack()
+            root = self.winfo_toplevel()
+            root.update_idletasks()
+            rx, ry = root.winfo_rootx(), root.winfo_rooty()
+            rw, rh = root.winfo_width(), root.winfo_height()
+            top.update_idletasks()
+            tw, th = top.winfo_width(), top.winfo_height()
+            x = rx + (rw - tw) // 2
+            y = ry + rh - th - 60
+            top.geometry(f"+{x}+{y}")
+            top.after(ms, top.destroy)
+        except Exception:
+            pass
+
     def _prompt(self, title: str, initial: str = ""):
         # Simple inline prompt using a modal Toplevel
         top = tk.Toplevel(self)
@@ -264,3 +375,12 @@ class MacrosPage(ttk.Frame):
         top.grab_set()
         top.wait_window()
         return out["v"]
+
+
+
+
+
+
+
+
+

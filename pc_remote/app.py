@@ -1,13 +1,11 @@
-import ttkbootstrap as ttk
+﻿import ttkbootstrap as ttk
 from ttkbootstrap.constants import *  # noqa: F401,F403
 import tkinter as tk  # noqa: F401
 import os
 import platform
 import ctypes
 
-from pages.apps_page import AppsPage
 from pages.media_page import MediaPage
-from pages.apps_page2 import AppsPage2
 from pages.macros_page import MacrosPage
 from pages.trackpad_page import TrackpadPage
 from pages.keyboard_page import KeyboardPage
@@ -19,6 +17,8 @@ from ui.navigation import Navigation
 from ui.status import StatusArea
 from config import load_env, save_env
 from pages.settings_page import SettingsPage
+from pages.tiles_page import TilesPage
+from tiles import auto_tiles, default_auto_tiles
 
 
 class RemoteApp:
@@ -42,6 +42,12 @@ class RemoteApp:
         except Exception:
             text_scale = 1.0
         self.scale = max(0.8, round(self.base_scale * text_scale, 2))
+        # App grid layout
+        try:
+            self.apps_rows = int(os.getenv("APPS_ROWS", "4"))
+            self.apps_cols = int(os.getenv("APPS_COLS", "4"))
+        except Exception:
+            self.apps_rows, self.apps_cols = 4, 4
 
         # ==== ICONS ====
         self.icons = load_icons()
@@ -248,6 +254,14 @@ class RemoteApp:
                 text_scale = 1.0
             self.scale = max(0.8, round(self.base_scale * text_scale, 2))
             self._rebuild_pages()
+        # Apply app rows/cols
+        if "APPS_ROWS" in values or "APPS_COLS" in values:
+            try:
+                self.apps_rows = int(values.get("APPS_ROWS", self.apps_rows))
+                self.apps_cols = int(values.get("APPS_COLS", self.apps_cols))
+            except Exception:
+                pass
+            self._rebuild_pages()
 
     def _rebuild_pages(self):
         # Remember current page to restore after rebuild
@@ -259,16 +273,30 @@ class RemoteApp:
                 p.destroy()
             except Exception:
                 pass
-        # Recreate pages with current scale
+        # Recreate pages with current scale using tile chunks
         self.pages = {}
-        self.pages["AppsPage"] = AppsPage(self.container, self.icons, self.nav.show_page, self._send_with_result_label, scale=self.scale)
-        self.pages["AppsPage2"] = AppsPage2(self.container, self.icons, self.nav.show_page, self._send_with_result_label, scale=self.scale)
+        combined = default_auto_tiles() + auto_tiles()
+        cap = max(1, self.apps_rows * self.apps_cols)
+        chunks = [combined[i:i+cap] for i in range(0, len(combined), cap)] or [[]]
+        # First two chunks map to AppsPage and AppsPage2
+        self.pages["AppsPage"] = TilesPage(self.container, self.icons, chunks[0] if len(chunks) > 0 else [], self._send_with_result_label, rows=self.apps_rows, cols=self.apps_cols, scale=self.scale)
+        second = chunks[1] if len(chunks) > 1 else []
+        self.pages["AppsPage2"] = TilesPage(self.container, self.icons, second, self._send_with_result_label, rows=self.apps_rows, cols=self.apps_cols, scale=self.scale)
         self.pages["MediaPage"] = MediaPage(self.container, self.icons, self._send_with_result_label, self.nav.show_page, scale=self.scale)
-        self.pages["SettingsPage"] = SettingsPage(self.container, self.icons, self._apply_settings, self.nav.show_page, scale=self.scale)
-        self.pages["MacrosPage"] = MacrosPage(self.container, self.icons, self.nav.show_page, self._send_with_result_label, scale=self.scale)
+        self.pages["SettingsPage"] = SettingsPage(self.container, self.icons, self._apply_settings, self.nav.show_page, scale=self.scale, refresh_pages=self._rebuild_pages)
+        self.pages["MacrosPage"] = MacrosPage(self.container, self.icons, self.nav.show_page, self._send_with_result_label, scale=self.scale, refresh_pages=self._rebuild_pages)
         self.pages["TrackpadPage"] = TrackpadPage(self.container, self.icons, self.nav.show_page, self._send_with_result_label, scale=self.scale)
         self.pages["KeyboardPage"] = KeyboardPage(self.container, self.icons, self.nav.show_page, self._send_with_result_label, scale=self.scale)
+        # Additional auto pages for remaining chunks beyond first two
+        if len(chunks) > 2:
+            for idx, chunk in enumerate(chunks[2:], start=1):
+                name = f"AppsAuto{idx}"
+                self.pages[name] = TilesPage(self.container, self.icons, chunk, self._send_with_result_label, rows=self.apps_rows, cols=self.apps_cols, scale=self.scale)
         self.nav.set_pages(self.pages)
+        # Update app_pages for nav arrows/swipe to include auto pages
+        auto_names = [k for k in self.pages.keys() if k.startswith("AppsAuto")] 
+        self.nav.app_pages = ["AppsPage", "AppsPage2", *auto_names]
         # Restore previous page if possible
         target = current if current in self.pages else "AppsPage"
         self.nav.show_page(target)
+
