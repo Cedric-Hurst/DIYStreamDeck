@@ -20,14 +20,17 @@ class AppsPage(ttk.Frame):
         self.create_grid_button(grid_frame, 0, 1, "Discord", "discord", lambda: send_command("open_discord"), style=LIGHT)
         self.create_grid_button(grid_frame, 0, 2, "Steam", "steam", lambda: send_command("open_steam"), style=DANGER)
         self.create_grid_button(grid_frame, 0, 3, "CS2", "cs2", lambda: send_command("open_counter_strike"), style=DANGER)
+
         self.create_grid_button(grid_frame, 1, 0, "Valorant", "valorant", lambda: send_command("open_valorant"), style=INFO)
         self.create_grid_button(grid_frame, 1, 1, "Runescape", "runescape", lambda: send_command("open_runescape"), style=INFO)
         self.create_grid_button(grid_frame, 1, 2, "Minecraft", "minecraft", lambda: send_command("open_minecraft"), style=SUCCESS)
         self.create_grid_button(grid_frame, 1, 3, "Firefox", "firefox", lambda: send_command("open_firefox"))
+
         self.create_grid_button(grid_frame, 2, 0, "HBO Max", "hbo", lambda: send_command("open_hbo"), style=INFO)
         self.create_grid_button(grid_frame, 2, 1, "Disney", "disney", lambda: send_command("open_disney"), style=INFO)
         self.create_grid_button(grid_frame, 2, 2, "Crunchyroll", "anime", lambda: send_command("open_anime"), style=INFO)
         self.create_grid_button(grid_frame, 2, 3, "YouTube", "youtube", lambda: send_command("open_youtube"), style=INFO)
+        
         self.create_grid_button(grid_frame, 3, 0, "Twitch", "twitch", lambda: send_command("open_twitch"), style=INFO)
         self.create_grid_button(grid_frame, 3, 1, "Gmail", "gmail", lambda: send_command("open_gmail"), style=INFO)
 

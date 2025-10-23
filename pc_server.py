@@ -2,6 +2,7 @@ import socket
 import subprocess
 import platform
 import webbrowser
+import json
 from pycaw.pycaw import AudioUtilities, IAudioEndpointVolume, ISimpleAudioVolume
 from comtypes import CLSCTX_ALL
 import ctypes
@@ -312,11 +313,8 @@ def handle_command(command):
             return f"Playback control error: {e}"
 
     else:
-        try:
-            result = subprocess.check_output(command, shell=True, stderr=subprocess.STDOUT)
-            return result.decode("utf-8")
-        except subprocess.CalledProcessError as e:
-            return f"Command error: {e.output.decode('utf-8')}"
+        # Replace shell fallback with explicit unknown to avoid accidental execution
+        return "Unknown command"
 
     return "OK"
 
@@ -339,6 +337,138 @@ def start_server():
                 except Exception as e:
                     print(f"❌ Error handling command: {e}")
             print("🔌 Connection closed")
+
+def _build_structured_response(cmd, args, result, req_id=None):
+    status = "ok"
+    if isinstance(result, str):
+        low = result.lower()
+        if (
+            low.startswith("error")
+            or low.startswith("invalid")
+            or "not supported" in low
+            or "no active session" in low
+            or low.startswith("unknown command")
+            or low.startswith("command error")
+        ):
+            status = "error"
+
+    payload = {
+        "status": status,
+        "command": cmd,
+        "args": args or {},
+    }
+    if req_id is not None:
+        payload["id"] = req_id
+    if status == "ok":
+        payload["result"] = result
+    else:
+        payload["error"] = result
+    return (json.dumps(payload, ensure_ascii=False) + "\n").encode("utf-8")
+
+
+def _translate_json_command(cmd, args):
+    args = args or {}
+
+    if cmd == "set_volume":
+        percent = args.get("percent")
+        if percent is None:
+            return None
+        return f"set_volume_{percent}"
+
+    if cmd == "set_app_volume":
+        app = args.get("app") or args.get("app_name")
+        percent = args.get("percent")
+        if not app or percent is None:
+            return None
+        return f"set_app_volume__{app}_{percent}".replace("__", "_")
+
+    if cmd == "set_master_mute":
+        mute = args.get("mute")
+        if mute is None:
+            return None
+        flag = 1 if bool(mute) else 0
+        return f"set_master_mute_{flag}"
+
+    if cmd == "set_app_mute":
+        app = args.get("app") or args.get("app_name")
+        mute = args.get("mute")
+        if not app or mute is None:
+            return None
+        flag = 1 if bool(mute) else 0
+        return f"set_app_mute__{app}_{flag}".replace("__", "_")
+
+    if cmd == "open":
+        target = args.get("target")
+        if not target:
+            return None
+        return f"open_{str(target).lower()}"
+
+    if cmd in (
+        "media_play_pause",
+        "media_skip_forward_10",
+        "media_rewind_10",
+        "media_rewind_30",
+        "media_skip_forward_30",
+        "media_next_episode",
+    ):
+        return cmd
+
+    return None
+
+
+def start_server():
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.bind((HOST, PORT))
+        s.listen(5)
+        print(f"PC Command Server listening on port {PORT}")
+
+        while True:
+            conn, addr = s.accept()
+            print(f"Connected by {addr}")
+            with conn:
+                buffer = ""
+                try:
+                    while True:
+                        chunk = conn.recv(4096)
+                        if not chunk:
+                            break
+                        buffer += chunk.decode("utf-8", errors="ignore")
+
+                        while "\n" in buffer:
+                            line, buffer = buffer.split("\n", 1)
+                            line = line.strip("\r\n ")
+                            if not line:
+                                continue
+
+                            if line.startswith("{"):
+                                try:
+                                    obj = json.loads(line)
+                                    req_id = obj.get("id")
+                                    cmd = obj.get("command")
+                                    args = obj.get("args") if isinstance(obj.get("args"), dict) else {}
+                                    if not isinstance(cmd, str) or not cmd:
+                                        resp = _build_structured_response(cmd or "", args, "Invalid command", req_id)
+                                    else:
+                                        legacy = _translate_json_command(cmd, args)
+                                        if legacy is None:
+                                            result = "Unknown command"
+                                        else:
+                                            result = handle_command(legacy)
+                                        resp = _build_structured_response(cmd, args, result, req_id)
+                                except Exception as e:
+                                    resp = (json.dumps({
+                                        "status": "error",
+                                        "error": f"Malformed JSON: {e}",
+                                    }) + "\n").encode("utf-8")
+                                conn.sendall(resp)
+                                continue
+
+                            # Legacy single-line command mode
+                            response = handle_command(line)
+                            conn.sendall(response.encode("utf-8"))
+                except Exception as e:
+                    print(f"Error handling connection: {e}")
+            print("Connection closed")
 
 if __name__ == "__main__":
     start_server()
