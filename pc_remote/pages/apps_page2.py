@@ -33,6 +33,9 @@ class AppsPage2(ttk.Frame):
         self.create_grid_button(grid_frame, 2, 2, "Steam", "steam", lambda: send_command("open_steam"), style=DANGER)
         self.create_grid_button(grid_frame, 2, 3, "Discord", "discord", lambda: send_command("open_discord"), style=LIGHT)
 
+        # Extras: Macros, Trackpad
+        # Macros button moved to top-right icons; tile removed
+
         # Arrows are rendered as floating controls in main.py
 
     def create_grid_button(self, parent, row, col, text, icon_key, command, style=PRIMARY):

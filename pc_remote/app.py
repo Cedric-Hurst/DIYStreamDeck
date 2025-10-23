@@ -8,6 +8,9 @@ import ctypes
 from pages.apps_page import AppsPage
 from pages.media_page import MediaPage
 from pages.apps_page2 import AppsPage2
+from pages.macros_page import MacrosPage
+from pages.trackpad_page import TrackpadPage
+from pages.keyboard_page import KeyboardPage
 from icons import load_icons
 from network import send_command, check_server_status
 from weather import update_weather
@@ -74,6 +77,24 @@ class RemoteApp:
         self.settings_btn.bind("<ButtonRelease-1>", lambda e: self.nav.show_page("SettingsPage"), add=True)
         self.settings_btn.place(relx=1.0, rely=0.0, anchor="ne", x=-10, y=50)
 
+        # Keyboard icon button (icon-only) under settings
+        self.keyboard_btn = ttk.Label(self.app, image=self.icons["keyboard"])  # requires icons
+        self.keyboard_btn.configure(cursor="hand2")
+        self.keyboard_btn.bind("<ButtonRelease-1>", lambda e: self.nav.show_page("KeyboardPage"), add=True)
+        self.keyboard_btn.place(relx=1.0, rely=0.0, anchor="ne", x=-10, y=90)
+
+        # Trackpad icon button under keyboard
+        self.trackpad_btn = ttk.Label(self.app, image=self.icons["trackpad"])  # requires icons
+        self.trackpad_btn.configure(cursor="hand2")
+        self.trackpad_btn.bind("<ButtonRelease-1>", lambda e: self.nav.show_page("TrackpadPage"), add=True)
+        self.trackpad_btn.place(relx=1.0, rely=0.0, anchor="ne", x=-10, y=130)
+
+        # Macros icon button under trackpad
+        self.macros_btn = ttk.Label(self.app, image=self.icons["add"])  # requires icons
+        self.macros_btn.configure(cursor="hand2")
+        self.macros_btn.bind("<ButtonRelease-1>", lambda e: self.nav.show_page("MacrosPage"), add=True)
+        self.macros_btn.place(relx=1.0, rely=0.0, anchor="ne", x=-10, y=170)
+
         # Navigation arrows
         self.nav_left = ttk.Label(self.container, image=self.icons["left_chevron"])  # icon-only
         self.nav_left.configure(cursor="hand2")
@@ -81,7 +102,7 @@ class RemoteApp:
         self.nav_right.configure(cursor="hand2")
 
         # Hook navigation module
-        self.nav.set_widgets(self.media_btn, self.nav_left, self.nav_right, self.settings_btn)
+        self.nav.set_widgets(self.media_btn, self.nav_left, self.nav_right, self.settings_btn, self.keyboard_btn, self.trackpad_btn, self.macros_btn)
         self.nav.attach_swipe()
 
         # Hover effects
@@ -95,6 +116,9 @@ class RemoteApp:
         )
         apply_hover_effects(self.media_btn, self._media_btn_keys, self.icons)
         apply_hover_effects(self.settings_btn, lambda: ("settings", "settings_hover"), self.icons)
+        apply_hover_effects(self.keyboard_btn, lambda: ("keyboard", "keyboard_hover"), self.icons)
+        apply_hover_effects(self.trackpad_btn, lambda: ("trackpad", "trackpad_hover"), self.icons)
+        apply_hover_effects(self.macros_btn, lambda: ("add", "add_hover"), self.icons)
         apply_hover_effects(self.nav_left, lambda: ("left_chevron", "left_chevron_hover"), self.icons)
         apply_hover_effects(self.nav_right, lambda: ("right_chevron", "right_chevron_hover"), self.icons)
 
@@ -241,6 +265,9 @@ class RemoteApp:
         self.pages["AppsPage2"] = AppsPage2(self.container, self.icons, self.nav.show_page, self._send_with_result_label, scale=self.scale)
         self.pages["MediaPage"] = MediaPage(self.container, self.icons, self._send_with_result_label, self.nav.show_page, scale=self.scale)
         self.pages["SettingsPage"] = SettingsPage(self.container, self.icons, self._apply_settings, self.nav.show_page, scale=self.scale)
+        self.pages["MacrosPage"] = MacrosPage(self.container, self.icons, self.nav.show_page, self._send_with_result_label, scale=self.scale)
+        self.pages["TrackpadPage"] = TrackpadPage(self.container, self.icons, self.nav.show_page, self._send_with_result_label, scale=self.scale)
+        self.pages["KeyboardPage"] = KeyboardPage(self.container, self.icons, self.nav.show_page, self._send_with_result_label, scale=self.scale)
         self.nav.set_pages(self.pages)
         # Restore previous page if possible
         target = current if current in self.pages else "AppsPage"

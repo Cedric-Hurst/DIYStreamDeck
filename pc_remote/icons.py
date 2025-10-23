@@ -8,8 +8,16 @@ except Exception:
 def load_icon(path, size=(32, 32)):
     base_dir = os.path.dirname(__file__)  # folder where icons.py lives
     full_path = os.path.join(base_dir, path)
-    img = Image.open(full_path).resize(size, Image.Resampling.LANCZOS)
-    return ImageTk.PhotoImage(img)
+    try:
+        img = Image.open(full_path).resize(size, Image.Resampling.LANCZOS)
+        return ImageTk.PhotoImage(img)
+    except Exception:
+        # Fallback: simple placeholder to avoid crashes if file missing
+        try:
+            img = Image.new("RGBA", size, (96, 96, 96, 255))
+            return ImageTk.PhotoImage(img)
+        except Exception:
+            raise
 
 def load_icons():
     return {
@@ -36,6 +44,12 @@ def load_icons():
         "apps": load_icon("icons/controls/apps.png", (22,22)),
         "mixer_hover": load_icon("icons/controls/mixer.png", (26,26)),
         "apps_hover": load_icon("icons/controls/apps.png", (26,26)),
+        "keyboard": load_icon("icons/controls/keyboard.png", (22,22)),
+        "keyboard_hover": load_icon("icons/controls/keyboard.png", (26,26)),
+        "trackpad": load_icon("icons/controls/touchpad.png", (22,22)),
+        "trackpad_hover": load_icon("icons/controls/touchpad.png", (26,26)),
+        "add": load_icon("icons/controls/add.png", (22,22)),
+        "add_hover": load_icon("icons/controls/add.png", (26,26)),
         "settings": load_icon("icons/controls/settings.png", (22,22)),
         "settings_hover": load_icon("icons/controls/settings.png", (26,26)),
         "left_chevron": load_icon("icons/controls/left_chevron.png", (26,26)),
@@ -59,7 +73,10 @@ def load_ctk_icon(path, size=(32, 32)):
     """
     base_dir = os.path.dirname(__file__)
     full_path = os.path.join(base_dir, path)
-    img = Image.open(full_path).resize(size, Image.Resampling.LANCZOS)
+    try:
+        img = Image.open(full_path).resize(size, Image.Resampling.LANCZOS)
+    except Exception:
+        img = Image.new("RGBA", size, (96, 96, 96, 255))
     if ctk is not None:
         return ctk.CTkImage(light_image=img, dark_image=img, size=size)
     # Fallback for environments without customtkinter

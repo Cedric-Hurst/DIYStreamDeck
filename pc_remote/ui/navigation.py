@@ -35,11 +35,14 @@ class Navigation:
         for page in self.pages.values():
             page.place_forget()
 
-    def set_widgets(self, media_btn, nav_left, nav_right, settings_btn=None):
+    def set_widgets(self, media_btn, nav_left, nav_right, settings_btn=None, keyboard_btn=None, trackpad_btn=None, macros_btn=None):
         self.media_btn = media_btn
         self.nav_left = nav_left
         self.nav_right = nav_right
         self.settings_btn = settings_btn
+        self.keyboard_btn = keyboard_btn
+        self.trackpad_btn = trackpad_btn
+        self.macros_btn = macros_btn
         if self.media_btn is not None:
             self.media_btn.bind("<ButtonRelease-1>", self._on_media_click, add=True)
 
@@ -104,23 +107,33 @@ class Navigation:
             self.media_btn_action = lambda: self.show_page("AppsPage")
             # Hide dots on non-app pages
             self.dots_frame.place_forget()
-            # Hide settings icon on non-app pages like SettingsPage
+            # Hide settings/keyboard/trackpad on non-app pages
             if self.settings_btn is not None:
-                if self.current_page_name == "SettingsPage":
-                    self.settings_btn.place_forget()
-                else:
-                    # Show under media button location
-                    self.settings_btn.place(relx=1.0, rely=0.0, anchor="ne", x=-10, y=50)
-                    self.settings_btn.lift()
+                self.settings_btn.place_forget()
+            if getattr(self, 'keyboard_btn', None) is not None:
+                self.keyboard_btn.place_forget()
+            if getattr(self, 'trackpad_btn', None) is not None:
+                self.trackpad_btn.place_forget()
+            if getattr(self, 'macros_btn', None) is not None:
+                self.macros_btn.place_forget()
             return
 
         # On app pages, top-right icon shows Media (mixer)
         self.media_btn.config(image=self.icons["mixer"])
         self.media_btn_action = lambda: self.show_page("MediaPage")
-        # Ensure settings icon visible under media icon on app pages
+        # Ensure stacked icons visible under media icon on app pages
         if self.settings_btn is not None:
             self.settings_btn.place(relx=1.0, rely=0.0, anchor="ne", x=-10, y=50)
             self.settings_btn.lift()
+        if getattr(self, 'keyboard_btn', None) is not None:
+            self.keyboard_btn.place(relx=1.0, rely=0.0, anchor="ne", x=-10, y=90)
+            self.keyboard_btn.lift()
+        if getattr(self, 'trackpad_btn', None) is not None:
+            self.trackpad_btn.place(relx=1.0, rely=0.0, anchor="ne", x=-10, y=130)
+            self.trackpad_btn.lift()
+        if getattr(self, 'macros_btn', None) is not None:
+            self.macros_btn.place(relx=1.0, rely=0.0, anchor="ne", x=-10, y=170)
+            self.macros_btn.lift()
         # Show page dots
         self._render_dots()
         self.dots_frame.place(relx=0.5, rely=1.0, anchor="s", y=-12)
