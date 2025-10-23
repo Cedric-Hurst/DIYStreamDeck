@@ -61,6 +61,30 @@ class SettingsPage(ttk.Frame):
         )
         self.theme_combo.grid(row=0, column=1, sticky="w", pady=6)
 
+        # Text Size dropdown
+        ttk.Label(appearance, text="Text Size", font=label_font).grid(row=1, column=0, sticky="e", padx=(0, 6), pady=6)
+        def _scale_to_label(s: float) -> str:
+            if s <= 0.95:
+                return "Small"
+            if s >= 1.15:
+                return "Large"
+            return "Medium"
+        try:
+            curr_scale = float(os.getenv("TEXT_SCALE", "1.0"))
+        except Exception:
+            curr_scale = 1.0
+        self.text_size_var = ttk.StringVar(value=_scale_to_label(curr_scale))
+        self.text_size_combo = ttk.Combobox(
+            appearance,
+            textvariable=self.text_size_var,
+            values=["Small", "Medium", "Large"],
+            state="readonly",
+            style=combo_style,
+            bootstyle=INFO,
+            height=6,
+        )
+        self.text_size_combo.grid(row=1, column=1, sticky="w", pady=6)
+
         weather = ttk.Labelframe(right, text="Weather", padding=pad)
         weather.grid(row=1, column=0, sticky="nsew")
         ttk.Label(weather, text="API Key", font=label_font).grid(row=0, column=0, sticky="e", padx=(0, 6), pady=6)
@@ -91,8 +115,6 @@ class SettingsPage(ttk.Frame):
         btn_row.grid(row=2, column=0, columnspan=2, pady=(pad, 0))
         save_btn = ttk.Button(btn_row, text="Save", bootstyle=SUCCESS, width=max(12, int(14 * self.scale)), command=self._save)
         save_btn.pack(side="left", padx=6)
-        close_btn = ttk.Button(btn_row, text="Close", bootstyle=SECONDARY, width=max(12, int(14 * self.scale)), command=lambda: self.show_page("AppsPage"))
-        close_btn.pack(side="left", padx=6)
 
     def _save(self):
         values = {
@@ -103,6 +125,7 @@ class SettingsPage(ttk.Frame):
             "WEATHER_LON": self.lon_var.get().strip(),
             "WEATHER_UNITS": (self.units_var.get().strip() or "imperial"),
             "THEME": (self.theme_var.get().strip() or "darkly"),
+            "TEXT_SCALE": str({"Small": 0.9, "Medium": 1.0, "Large": 1.2}.get(self.text_size_var.get(), 1.0)),
         }
         if callable(self.on_save):
             self.on_save(values)

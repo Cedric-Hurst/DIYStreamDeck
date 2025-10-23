@@ -1,6 +1,9 @@
 import ttkbootstrap as ttk
 from ttkbootstrap.constants import *  # noqa: F401,F403
 import tkinter as tk  # noqa: F401
+import os
+import platform
+import ctypes
 
 from pages.apps_page import AppsPage
 from pages.media_page import MediaPage
@@ -11,15 +14,31 @@ from weather import update_weather
 from ui.hover import apply_hover_effects
 from ui.navigation import Navigation
 from ui.status import StatusArea
+from config import load_env, save_env
+from pages.settings_page import SettingsPage
 
 
 class RemoteApp:
     def __init__(self):
         # ==== APP CONFIG ====
-        self.app = ttk.Window(title="PC Remote", themename="darkly")
+        # Load environment (for THEME, server, weather)
+        try:
+            load_env()
+        except Exception:
+            pass
+        theme = os.getenv("THEME", "darkly")
+        self.app = ttk.Window(title="PC Remote", themename=theme)
         self.app.geometry("800x480")
         self.is_fullscreen = True
         self.app.attributes("-fullscreen", self.is_fullscreen)
+
+        # DPI-aware scaling (base) + user text scale
+        self.base_scale = self._init_scaling()
+        try:
+            text_scale = float(os.getenv("TEXT_SCALE", "1.0"))
+        except Exception:
+            text_scale = 1.0
+        self.scale = max(0.8, round(self.base_scale * text_scale, 2))
 
         # ==== ICONS ====
         self.icons = load_icons()
@@ -49,6 +68,12 @@ class RemoteApp:
         self.media_btn.configure(cursor="hand2")
         self.media_btn.place(relx=1.0, rely=0.0, anchor="ne", x=-10, y=10)
 
+        # Settings icon button (icon-only) placed under media button
+        self.settings_btn = ttk.Label(self.app, image=self.icons["settings"])
+        self.settings_btn.configure(cursor="hand2")
+        self.settings_btn.bind("<ButtonRelease-1>", lambda e: self.nav.show_page("SettingsPage"), add=True)
+        self.settings_btn.place(relx=1.0, rely=0.0, anchor="ne", x=-10, y=50)
+
         # Navigation arrows
         self.nav_left = ttk.Label(self.container, image=self.icons["left_chevron"])  # icon-only
         self.nav_left.configure(cursor="hand2")
@@ -56,7 +81,7 @@ class RemoteApp:
         self.nav_right.configure(cursor="hand2")
 
         # Hook navigation module
-        self.nav.set_widgets(self.media_btn, self.nav_left, self.nav_right)
+        self.nav.set_widgets(self.media_btn, self.nav_left, self.nav_right, self.settings_btn)
         self.nav.attach_swipe()
 
         # Hover effects
@@ -69,22 +94,38 @@ class RemoteApp:
             self.icons,
         )
         apply_hover_effects(self.media_btn, self._media_btn_keys, self.icons)
+        apply_hover_effects(self.settings_btn, lambda: ("settings", "settings_hover"), self.icons)
         apply_hover_effects(self.nav_left, lambda: ("left_chevron", "left_chevron_hover"), self.icons)
         apply_hover_effects(self.nav_right, lambda: ("right_chevron", "right_chevron_hover"), self.icons)
 
         # Build pages (after navigation set up)
-        self.pages["AppsPage"] = AppsPage(self.container, self.icons, self.nav.show_page, self._send_with_result_label)
-        self.pages["AppsPage2"] = AppsPage2(self.container, self.icons, self.nav.show_page, self._send_with_result_label)
-        self.pages["MediaPage"] = MediaPage(self.container, self.icons, self._send_with_result_label, self.nav.show_page)
-        self.nav.set_pages(self.pages)
+        self._rebuild_pages()
 
         # Start status updates and show first page
         self.status.start(check_server_status, update_weather)
         self.nav.show_page("AppsPage")
 
+        # Settings entry text button removed in favor of icon-only under media button
+
     # ----- helpers and UI logic -----
     def _send_with_result_label(self, cmd):
         return send_command(cmd, self.status.result_label)
+
+    def _init_scaling(self):
+        try:
+            if platform.system() == "Windows":
+                try:
+                    dpi = ctypes.windll.user32.GetDpiForSystem()
+                except Exception:
+                    # Fallback older Windows: assume 96 DPI
+                    dpi = 96
+                factor = max(1.0, round(dpi / 96.0, 2))
+            else:
+                factor = 1.0
+            self.app.tk.call('tk', 'scaling', factor)
+            return factor
+        except Exception:
+            return 1.0
 
     def toggle_fullscreen(self):
         self.is_fullscreen = not self.is_fullscreen
@@ -163,3 +204,44 @@ class RemoteApp:
 
     def run(self):
         self.app.mainloop()
+
+    # Settings callback
+    def _apply_settings(self, values: dict):
+        # Persist to .env and reflect into runtime
+        save_env(values)
+        # Apply theme live if provided
+        theme = values.get("THEME")
+        if theme:
+            try:
+                self.app.style.theme_use(theme)
+            except Exception:
+                pass
+        # Apply text size scale (rebuild pages with new scale)
+        if "TEXT_SCALE" in values:
+            try:
+                text_scale = float(values.get("TEXT_SCALE") or "1.0")
+            except Exception:
+                text_scale = 1.0
+            self.scale = max(0.8, round(self.base_scale * text_scale, 2))
+            self._rebuild_pages()
+
+    def _rebuild_pages(self):
+        # Remember current page to restore after rebuild
+        current = getattr(self.nav, "current_page_name", None)
+        # Remove old page widgets
+        for p in getattr(self, "pages", {}).values():
+            try:
+                p.place_forget()
+                p.destroy()
+            except Exception:
+                pass
+        # Recreate pages with current scale
+        self.pages = {}
+        self.pages["AppsPage"] = AppsPage(self.container, self.icons, self.nav.show_page, self._send_with_result_label, scale=self.scale)
+        self.pages["AppsPage2"] = AppsPage2(self.container, self.icons, self.nav.show_page, self._send_with_result_label, scale=self.scale)
+        self.pages["MediaPage"] = MediaPage(self.container, self.icons, self._send_with_result_label, self.nav.show_page, scale=self.scale)
+        self.pages["SettingsPage"] = SettingsPage(self.container, self.icons, self._apply_settings, self.nav.show_page, scale=self.scale)
+        self.nav.set_pages(self.pages)
+        # Restore previous page if possible
+        target = current if current in self.pages else "AppsPage"
+        self.nav.show_page(target)

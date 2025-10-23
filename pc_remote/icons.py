@@ -36,6 +36,8 @@ def load_icons():
         "apps": load_icon("icons/controls/apps.png", (22,22)),
         "mixer_hover": load_icon("icons/controls/mixer.png", (26,26)),
         "apps_hover": load_icon("icons/controls/apps.png", (26,26)),
+        "settings": load_icon("icons/controls/settings.png", (22,22)),
+        "settings_hover": load_icon("icons/controls/settings.png", (26,26)),
         "left_chevron": load_icon("icons/controls/left_chevron.png", (26,26)),
         "right_chevron": load_icon("icons/controls/right_chevron.png", (26,26)),
         "left_chevron_hover": load_icon("icons/controls/left_chevron.png", (30,30)),

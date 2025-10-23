@@ -97,7 +97,9 @@ def send_command(command, result_label=None):
     try:
         structured = _to_structured(command)
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
-            s.connect((SERVER_IP, PORT))
+            server_ip = os.getenv("SERVER_IP", SERVER_IP)
+            port = int(os.getenv("PORT", str(PORT)))
+            s.connect((server_ip, port))
 
             if structured is not None:
                 payload = {"command": structured["command"], "args": structured.get("args", {})}
@@ -138,7 +140,9 @@ def check_server_status(server_status_label):
         try:
             with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
                 s.settimeout(2)
-                s.connect((SERVER_IP, PORT))
+                server_ip = os.getenv("SERVER_IP", SERVER_IP)
+                port = int(os.getenv("PORT", str(PORT)))
+                s.connect((server_ip, port))
                 server_status_label.after(0, lambda: server_status_label.config(text="PC Online", foreground="green"))
         except Exception:
             server_status_label.after(0, lambda: server_status_label.config(text="PC Offline", foreground="red"))

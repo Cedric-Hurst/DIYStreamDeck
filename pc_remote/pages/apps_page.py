@@ -3,11 +3,12 @@ from ttkbootstrap.constants import *
 
 
 class AppsPage(ttk.Frame):
-    def __init__(self, parent, icons, show_page, send_command):
+    def __init__(self, parent, icons, show_page, send_command, scale: float = 1.0):
         super().__init__(parent)
         self.icons = icons
         self.show_page = show_page
         self.send_command = send_command
+        self.scale = max(0.8, float(scale or 1.0))
 
         grid_frame = ttk.Frame(self)
         grid_frame.pack(fill="both", expand=True, padx=35, pady=35)
@@ -42,8 +43,9 @@ class AppsPage(ttk.Frame):
             text=text,
             image=self.icons[icon_key],
             compound=TOP,
-            width=10,
+            width=max(10, int(12 * self.scale)),
             bootstyle=style,
             command=command,
         )
-        b.grid(row=row, column=col, padx=5, pady=5, ipadx=10, ipady=10, sticky="nsew")
+        pad = int(8 * self.scale)
+        b.grid(row=row, column=col, padx=pad, pady=pad, ipadx=int(12 * self.scale), ipady=int(12 * self.scale), sticky="nsew")

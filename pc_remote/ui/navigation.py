@@ -1,5 +1,6 @@
 import math
 import time
+import ttkbootstrap as ttk
 
 
 class Navigation:
@@ -21,6 +22,11 @@ class Navigation:
         self.nav_right = None
         self.media_btn_action = None
 
+        # Page indicators (dots)
+        self.dots_frame = ttk.Frame(self.container)
+        # Optional settings button managed by navigation (visibility)
+        self.settings_btn = None
+
         # Swipe state
         self._swipe = {"x": None, "t": None}
 
@@ -29,10 +35,11 @@ class Navigation:
         for page in self.pages.values():
             page.place_forget()
 
-    def set_widgets(self, media_btn, nav_left, nav_right):
+    def set_widgets(self, media_btn, nav_left, nav_right, settings_btn=None):
         self.media_btn = media_btn
         self.nav_left = nav_left
         self.nav_right = nav_right
+        self.settings_btn = settings_btn
         if self.media_btn is not None:
             self.media_btn.bind("<ButtonRelease-1>", self._on_media_click, add=True)
 
@@ -95,11 +102,29 @@ class Navigation:
             # Top-right icon acts as Back to Apps on non-app pages (e.g., Media)
             self.media_btn.config(image=self.icons["apps"])
             self.media_btn_action = lambda: self.show_page("AppsPage")
+            # Hide dots on non-app pages
+            self.dots_frame.place_forget()
+            # Hide settings icon on non-app pages like SettingsPage
+            if self.settings_btn is not None:
+                if self.current_page_name == "SettingsPage":
+                    self.settings_btn.place_forget()
+                else:
+                    # Show under media button location
+                    self.settings_btn.place(relx=1.0, rely=0.0, anchor="ne", x=-10, y=50)
+                    self.settings_btn.lift()
             return
 
         # On app pages, top-right icon shows Media (mixer)
         self.media_btn.config(image=self.icons["mixer"])
         self.media_btn_action = lambda: self.show_page("MediaPage")
+        # Ensure settings icon visible under media icon on app pages
+        if self.settings_btn is not None:
+            self.settings_btn.place(relx=1.0, rely=0.0, anchor="ne", x=-10, y=50)
+            self.settings_btn.lift()
+        # Show page dots
+        self._render_dots()
+        self.dots_frame.place(relx=0.5, rely=1.0, anchor="s", y=-12)
+        self.dots_frame.lift()
         idx = self.app_pages.index(self.current_page_name)
         if idx == 0:
             # First page: hide left, show right
@@ -117,6 +142,17 @@ class Navigation:
             self.nav_right.place(relx=0.99, rely=0.5, anchor="e")
             self.nav_left.lift()
             self.nav_right.lift()
+
+    def _render_dots(self):
+        # Clear
+        for w in self.dots_frame.winfo_children():
+            w.destroy()
+        if not self.app_pages or self.current_page_name not in self.app_pages:
+            return
+        active = self.app_pages.index(self.current_page_name)
+        for i, _ in enumerate(self.app_pages):
+            ch = '●' if i == active else '○'
+            ttk.Label(self.dots_frame, text=ch, font=("Segoe UI", 12)).pack(side="left", padx=2)
 
     def _show_page_instant(self, name):
         for page in self.pages.values():
@@ -175,4 +211,3 @@ class Navigation:
             self._animate_switch(self.current_page_name, name, direction)
         else:
             self._show_page_instant(name)
-
