@@ -1,6 +1,7 @@
 import ttkbootstrap as ttk
 from ttkbootstrap.constants import *
 from macros import run_macro
+from ui.constants import IconKeys
 
 
 class TilesPage(ttk.Frame):
@@ -12,6 +13,9 @@ class TilesPage(ttk.Frame):
         self.scale = max(0.8, float(scale or 1.0))
         self.rows = int(rows or 4)
         self.cols = int(cols or 4)
+        # Fixed tile size for uniform buttons
+        self.tile_w = int(150 * self.scale)
+        self.tile_h = int(150 * self.scale)
 
         grid_frame = ttk.Frame(self)
         grid_frame.pack(fill="both", expand=True, padx=35, pady=35)
@@ -31,7 +35,7 @@ class TilesPage(ttk.Frame):
         r, c = 0, 0
         for t in self.tiles:
             text = t.get("text", "Tile")
-            icon = t.get("icon", "apps")
+            icon = t.get("icon", IconKeys.APPS)
             style = style_map.get(str(t.get("style", "PRIMARY")).upper(), PRIMARY)
             ttype = t.get("type")
             if ttype == "macro":
@@ -59,14 +63,23 @@ class TilesPage(ttk.Frame):
                 break
 
     def _create_button(self, parent, row, col, text, icon_key, command, style=PRIMARY):
+        pad = int(8 * self.scale)
+        tile = ttk.Frame(parent, width=self.tile_w, height=self.tile_h)
+        tile.grid(row=row, column=col, padx=pad, pady=pad, sticky="nsew")
+        try:
+            tile.grid_propagate(False)
+        except Exception:
+            pass
         b = ttk.Button(
-            parent,
+            tile,
             text=text,
             image=self.icons.get(icon_key),
             compound=TOP,
-            width=max(10, int(12 * self.scale)),
             bootstyle=style,
             command=command,
         )
-        pad = int(8 * self.scale)
-        b.grid(row=row, column=col, padx=pad, pady=pad, ipadx=int(12 * self.scale), ipady=int(12 * self.scale), sticky="nsew")
+        try:
+            b.configure(wraplength=max(60, self.tile_w - int(self.tile_w * 0.35)))
+        except Exception:
+            pass
+        b.pack(fill="both", expand=True, padx=pad//2, pady=pad//2)

@@ -2,6 +2,7 @@ import threading
 from datetime import datetime
 from ttkbootstrap import Label
 import ttkbootstrap as ttk
+from .constants import STATUS_CLOCK_INTERVAL_MS, WEATHER_REFRESH_INTERVAL_MS
 
 
 class StatusArea:
@@ -31,7 +32,7 @@ class StatusArea:
     def _update_datetime(self):
         now = datetime.now()
         self.date_time_label.config(text=now.strftime("%a, %b %d  %I:%M %p"))
-        self.app.after(1000, self._update_datetime)
+        self.app.after(STATUS_CLOCK_INTERVAL_MS, self._update_datetime)
 
     def start(self, check_server_status_fn, update_weather_fn):
         # server status thread
@@ -41,7 +42,6 @@ class StatusArea:
         ).start()
         # weather now + every 10 minutes
         update_weather_fn(self.weather_label)
-        self.app.after(600000, lambda: update_weather_fn(self.weather_label))
+        self.app.after(WEATHER_REFRESH_INTERVAL_MS, lambda: update_weather_fn(self.weather_label))
         # clock
         self._update_datetime()
-

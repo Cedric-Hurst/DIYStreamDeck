@@ -19,6 +19,7 @@ from config import load_env, save_env
 from pages.settings_page import SettingsPage
 from pages.tiles_page import TilesPage
 from tiles import auto_tiles, default_auto_tiles
+from ui.constants import IconKeys, PageNames
 
 
 class RemoteApp:
@@ -57,7 +58,7 @@ class RemoteApp:
         self.container.pack(fill="both", expand=True)
 
         self.pages = {}
-        self.app_pages = ["AppsPage", "AppsPage2"]
+        self.app_pages = [PageNames.APPS_1, PageNames.APPS_2]
 
         # Navigation controller
         self.nav = Navigation(self.app, self.container, self.icons, self.app_pages)
@@ -66,45 +67,45 @@ class RemoteApp:
         self.status = StatusArea(self.app)
 
         # ==== FULLSCREEN TOGGLE ====
-        self.fullscreen_btn = ttk.Label(self.app, image=self.icons["big"])  # icon-only
+        self.fullscreen_btn = ttk.Label(self.app, image=self.icons[IconKeys.FULLSCREEN_BIG])  # icon-only
         self.fullscreen_btn.configure(cursor="hand2")
         self.fullscreen_btn.bind("<ButtonRelease-1>", lambda e: self.toggle_fullscreen(), add=True)
         self.fullscreen_btn.place(relx=0, rely=1.0, anchor="se", x=35, y=-10)
         self.app.bind("<Escape>", lambda event: self.toggle_fullscreen())
 
         # Top-right button (icon-only, contextual)
-        self.media_btn = ttk.Label(self.app, image=self.icons["mixer"])  # mixer on Apps pages
+        self.media_btn = ttk.Label(self.app, image=self.icons[IconKeys.MIXER])  # mixer on Apps pages
         self.media_btn.configure(cursor="hand2")
         self.media_btn.place(relx=1.0, rely=0.0, anchor="ne", x=-10, y=10)
 
         # Settings icon button (icon-only) placed under media button
-        self.settings_btn = ttk.Label(self.app, image=self.icons["settings"])
+        self.settings_btn = ttk.Label(self.app, image=self.icons[IconKeys.SETTINGS])
         self.settings_btn.configure(cursor="hand2")
-        self.settings_btn.bind("<ButtonRelease-1>", lambda e: self.nav.show_page("SettingsPage"), add=True)
+        self.settings_btn.bind("<ButtonRelease-1>", lambda e: self.nav.show_page(PageNames.SETTINGS), add=True)
         self.settings_btn.place(relx=1.0, rely=0.0, anchor="ne", x=-10, y=50)
 
         # Keyboard icon button (icon-only) under settings
-        self.keyboard_btn = ttk.Label(self.app, image=self.icons["keyboard"])  # requires icons
+        self.keyboard_btn = ttk.Label(self.app, image=self.icons[IconKeys.KEYBOARD])  # requires icons
         self.keyboard_btn.configure(cursor="hand2")
-        self.keyboard_btn.bind("<ButtonRelease-1>", lambda e: self.nav.show_page("KeyboardPage"), add=True)
+        self.keyboard_btn.bind("<ButtonRelease-1>", lambda e: self.nav.show_page(PageNames.KEYBOARD), add=True)
         self.keyboard_btn.place(relx=1.0, rely=0.0, anchor="ne", x=-10, y=90)
 
         # Trackpad icon button under keyboard
-        self.trackpad_btn = ttk.Label(self.app, image=self.icons["trackpad"])  # requires icons
+        self.trackpad_btn = ttk.Label(self.app, image=self.icons[IconKeys.TRACKPAD])  # requires icons
         self.trackpad_btn.configure(cursor="hand2")
-        self.trackpad_btn.bind("<ButtonRelease-1>", lambda e: self.nav.show_page("TrackpadPage"), add=True)
+        self.trackpad_btn.bind("<ButtonRelease-1>", lambda e: self.nav.show_page(PageNames.TRACKPAD), add=True)
         self.trackpad_btn.place(relx=1.0, rely=0.0, anchor="ne", x=-10, y=130)
 
         # Macros icon button under trackpad
-        self.macros_btn = ttk.Label(self.app, image=self.icons["add"])  # requires icons
+        self.macros_btn = ttk.Label(self.app, image=self.icons[IconKeys.MACROS_ADD])  # requires icons
         self.macros_btn.configure(cursor="hand2")
-        self.macros_btn.bind("<ButtonRelease-1>", lambda e: self.nav.show_page("MacrosPage"), add=True)
+        self.macros_btn.bind("<ButtonRelease-1>", lambda e: self.nav.show_page(PageNames.MACROS), add=True)
         self.macros_btn.place(relx=1.0, rely=0.0, anchor="ne", x=-10, y=170)
 
         # Navigation arrows
-        self.nav_left = ttk.Label(self.container, image=self.icons["left_chevron"])  # icon-only
+        self.nav_left = ttk.Label(self.container, image=self.icons[IconKeys.NAV_LEFT])  # icon-only
         self.nav_left.configure(cursor="hand2")
-        self.nav_right = ttk.Label(self.container, image=self.icons["right_chevron"])  # icon-only
+        self.nav_right = ttk.Label(self.container, image=self.icons[IconKeys.NAV_RIGHT])  # icon-only
         self.nav_right.configure(cursor="hand2")
 
         # Hook navigation module
@@ -133,7 +134,7 @@ class RemoteApp:
 
         # Start status updates and show first page
         self.status.start(check_server_status, update_weather)
-        self.nav.show_page("AppsPage")
+        self.nav.show_page(PageNames.APPS_1)
 
         # Settings entry text button removed in favor of icon-only under media button
 
@@ -160,13 +161,13 @@ class RemoteApp:
     def toggle_fullscreen(self):
         self.is_fullscreen = not self.is_fullscreen
         self.app.attributes("-fullscreen", self.is_fullscreen)
-        self.fullscreen_btn.config(image=self.icons["big"] if self.is_fullscreen else self.icons["small"]) 
+        self.fullscreen_btn.config(image=self.icons[IconKeys.FULLSCREEN_BIG] if self.is_fullscreen else self.icons[IconKeys.FULLSCREEN_SMALL]) 
 
     def _media_btn_keys(self):
         if self.nav.current_page_name in self.app_pages:
-            return ("mixer", "mixer_hover")
+            return (IconKeys.MIXER, "mixer_hover")
         else:
-            return ("apps", "apps_hover")
+            return (IconKeys.APPS, "apps_hover")
 
     def _show_page_instant(self, name):
         for page in self.pages.values():
@@ -279,14 +280,14 @@ class RemoteApp:
         cap = max(1, self.apps_rows * self.apps_cols)
         chunks = [combined[i:i+cap] for i in range(0, len(combined), cap)] or [[]]
         # First two chunks map to AppsPage and AppsPage2
-        self.pages["AppsPage"] = TilesPage(self.container, self.icons, chunks[0] if len(chunks) > 0 else [], self._send_with_result_label, rows=self.apps_rows, cols=self.apps_cols, scale=self.scale)
+        self.pages[PageNames.APPS_1] = TilesPage(self.container, self.icons, chunks[0] if len(chunks) > 0 else [], self._send_with_result_label, rows=self.apps_rows, cols=self.apps_cols, scale=self.scale)
         second = chunks[1] if len(chunks) > 1 else []
-        self.pages["AppsPage2"] = TilesPage(self.container, self.icons, second, self._send_with_result_label, rows=self.apps_rows, cols=self.apps_cols, scale=self.scale)
-        self.pages["MediaPage"] = MediaPage(self.container, self.icons, self._send_with_result_label, self.nav.show_page, scale=self.scale)
-        self.pages["SettingsPage"] = SettingsPage(self.container, self.icons, self._apply_settings, self.nav.show_page, scale=self.scale, refresh_pages=self._rebuild_pages)
-        self.pages["MacrosPage"] = MacrosPage(self.container, self.icons, self.nav.show_page, self._send_with_result_label, scale=self.scale, refresh_pages=self._rebuild_pages)
-        self.pages["TrackpadPage"] = TrackpadPage(self.container, self.icons, self.nav.show_page, self._send_with_result_label, scale=self.scale)
-        self.pages["KeyboardPage"] = KeyboardPage(self.container, self.icons, self.nav.show_page, self._send_with_result_label, scale=self.scale)
+        self.pages[PageNames.APPS_2] = TilesPage(self.container, self.icons, second, self._send_with_result_label, rows=self.apps_rows, cols=self.apps_cols, scale=self.scale)
+        self.pages[PageNames.MEDIA] = MediaPage(self.container, self.icons, self._send_with_result_label, self.nav.show_page, scale=self.scale)
+        self.pages[PageNames.SETTINGS] = SettingsPage(self.container, self.icons, self._apply_settings, self.nav.show_page, scale=self.scale, refresh_pages=self._rebuild_pages)
+        self.pages[PageNames.MACROS] = MacrosPage(self.container, self.icons, self.nav.show_page, self._send_with_result_label, scale=self.scale, refresh_pages=self._rebuild_pages)
+        self.pages[PageNames.TRACKPAD] = TrackpadPage(self.container, self.icons, self.nav.show_page, self._send_with_result_label, scale=self.scale)
+        self.pages[PageNames.KEYBOARD] = KeyboardPage(self.container, self.icons, self.nav.show_page, self._send_with_result_label, scale=self.scale)
         # Additional auto pages for remaining chunks beyond first two
         if len(chunks) > 2:
             for idx, chunk in enumerate(chunks[2:], start=1):
@@ -295,8 +296,8 @@ class RemoteApp:
         self.nav.set_pages(self.pages)
         # Update app_pages for nav arrows/swipe to include auto pages
         auto_names = [k for k in self.pages.keys() if k.startswith("AppsAuto")] 
-        self.nav.app_pages = ["AppsPage", "AppsPage2", *auto_names]
+        self.nav.app_pages = [PageNames.APPS_1, PageNames.APPS_2, *auto_names]
         # Restore previous page if possible
-        target = current if current in self.pages else "AppsPage"
+        target = current if current in self.pages else PageNames.APPS_1
         self.nav.show_page(target)
 

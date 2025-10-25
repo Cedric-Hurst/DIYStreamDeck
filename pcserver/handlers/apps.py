@@ -1,20 +1,12 @@
 import platform
 import subprocess
 import webbrowser
+from pcserver.app_paths import open_cmds as configured_open_cmds
 
 
 def try_handle(command: str) -> str | None:
     # Open desktop apps
-    open_cmds = {
-        "open_notepad": ("notepad.exe",),
-        "open_steam": (r"D:\\Steam\\steam.exe", "-console"),
-        "open_minecraft": (r"C:\\XboxGames\\Minecraft Launcher\\Content\\Minecraft.exe",),
-        "open_counter_strike": (r"D:\\Steam\\steamapps\\common\\Counter-Strike Global Offensive\\game\\bin\\win64\\cs2.exe",),
-        "open_discord": (r"C:\\Users\\CJ\\AppData\\Local\\Discord\\app-1.0.9212\\Discord.exe",),
-        "open_firefox": (r"C:\\Program Files\\Mozilla Firefox\\firefox.exe",),
-        "open_valorant": (r"C:\\Riot Games\\VALORANT\\live\\VALORANT.exe",),
-        "open_runescape": (r"D:\\Runescape\\JagexLauncher.exe",),
-    }
+    open_cmds = configured_open_cmds()
     if command in open_cmds:
         if platform.system() == "Windows":
             subprocess.Popen(list(open_cmds[command]))
@@ -37,4 +29,3 @@ def try_handle(command: str) -> str | None:
         return "URL not supported on this OS"
 
     return None
-

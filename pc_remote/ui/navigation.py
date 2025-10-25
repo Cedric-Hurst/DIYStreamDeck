@@ -1,6 +1,14 @@
 import math
 import time
 import ttkbootstrap as ttk
+from .constants import (
+    IconKeys,
+    PageNames,
+    NAV_SWIPE_THRESHOLD_PX,
+    NAV_SWIPE_MAX_TIME_S,
+    NAV_ANIM_FRAMES,
+    NAV_ANIM_INTERVAL_MS,
+)
 
 
 class Navigation:
@@ -71,11 +79,11 @@ class Navigation:
         self._swipe["x"], self._swipe["t"] = None, None
 
         # Only handle on app pages
-        if self.current_page_name not in ("AppsPage", "AppsPage2"):
+        if self.current_page_name not in (PageNames.APPS_1, PageNames.APPS_2):
             return
 
-        threshold = 80  # pixels
-        if abs(dx) >= threshold and dt <= 0.75:
+        threshold = NAV_SWIPE_THRESHOLD_PX
+        if abs(dx) >= threshold and dt <= NAV_SWIPE_MAX_TIME_S:
             idx = self.app_pages.index(self.current_page_name)
             if dx < 0:  # left
                 self.show_page(self.app_pages[(idx + 1) % len(self.app_pages)])
@@ -103,8 +111,8 @@ class Navigation:
             self.nav_left.place_forget()
             self.nav_right.place_forget()
             # Top-right icon acts as Back to Apps on non-app pages (e.g., Media)
-            self.media_btn.config(image=self.icons["apps"])
-            self.media_btn_action = lambda: self.show_page("AppsPage")
+            self.media_btn.config(image=self.icons[IconKeys.APPS])
+            self.media_btn_action = lambda: self.show_page(PageNames.APPS_1)
             # Hide dots on non-app pages
             self.dots_frame.place_forget()
             # Hide settings/keyboard/trackpad on non-app pages
@@ -119,8 +127,8 @@ class Navigation:
             return
 
         # On app pages, top-right icon shows Media (mixer)
-        self.media_btn.config(image=self.icons["mixer"])
-        self.media_btn_action = lambda: self.show_page("MediaPage")
+        self.media_btn.config(image=self.icons[IconKeys.MIXER])
+        self.media_btn_action = lambda: self.show_page(PageNames.MEDIA)
         # Ensure stacked icons visible under media icon on app pages
         if self.settings_btn is not None:
             self.settings_btn.place(relx=1.0, rely=0.0, anchor="ne", x=-10, y=50)
@@ -194,8 +202,8 @@ class Navigation:
         curr.place(x=curr_start, y=0, relwidth=1, relheight=1)
         nxt.place(x=next_start, y=0, relwidth=1, relheight=1)
 
-        frames = 24
-        interval_ms = 12
+        frames = NAV_ANIM_FRAMES
+        interval_ms = NAV_ANIM_INTERVAL_MS
 
         def tick(i=0):
             if i >= frames:

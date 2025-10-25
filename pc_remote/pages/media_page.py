@@ -4,6 +4,7 @@ import os
 from pycaw.pycaw import AudioUtilities, IAudioEndpointVolume, ISimpleAudioVolume
 from comtypes import CLSCTX_ALL
 from icons import load_ctk_icons
+from ui.constants import IconKeys
 
 
 class MediaPage(ctk.CTkFrame):
@@ -50,17 +51,17 @@ class MediaPage(ctk.CTkFrame):
             return lbl
 
         # Order: rewind30, rewind10, play/pause, fwd10, fwd30, next
-        icon(self.controls, "replay_30", lambda: self.send_command("media_rewind_30"), 0)
-        icon(self.controls, "replay_10", lambda: self.send_command("media_rewind_10"), 1)
-        self.play_btn = ctk.CTkLabel(self.controls, image=self.ctk_icons["play_pause"], text="")
+        icon(self.controls, IconKeys.REPLAY_30, lambda: self.send_command("media_rewind_30"), 0)
+        icon(self.controls, IconKeys.REPLAY_10, lambda: self.send_command("media_rewind_10"), 1)
+        self.play_btn = ctk.CTkLabel(self.controls, image=self.ctk_icons[IconKeys.PLAY_PAUSE], text="")
         # Remove hover swap; keep simple press bounce
         self.play_btn.bind("<ButtonPress-1>", lambda e: self.play_btn.grid_configure(pady=9))
         self.play_btn.bind("<ButtonRelease-1>", lambda e: self.play_btn.grid_configure(pady=10))
         self.play_btn.bind("<ButtonRelease-1>", lambda e: self._on_play_pause(), add=True)
         self.play_btn.grid(row=0, column=2, padx=10, pady=10)
-        icon(self.controls, "forward_10", lambda: self.send_command("media_skip_forward_10"), 3)
-        icon(self.controls, "forward_30", lambda: self.send_command("media_skip_forward_30"), 4)
-        icon(self.controls, "next_episode", lambda: self.send_command("media_next_episode"), 5)
+        icon(self.controls, IconKeys.FORWARD_10, lambda: self.send_command("media_skip_forward_10"), 3)
+        icon(self.controls, IconKeys.FORWARD_30, lambda: self.send_command("media_skip_forward_30"), 4)
+        icon(self.controls, IconKeys.NEXT_EPISODE, lambda: self.send_command("media_next_episode"), 5)
 
         # Main Volume Mixer Row
         self.mixer_frame = ctk.CTkFrame(center, fg_color=("#2a2a2a", "#202020"), corner_radius=15)
