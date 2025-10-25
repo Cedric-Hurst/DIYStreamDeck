@@ -4,6 +4,7 @@ import tkinter as tk  # noqa: F401
 import os
 import platform
 import ctypes
+ 
 
 from pages.media_page import MediaPage
 from pages.macros_page import MacrosPage
@@ -60,7 +61,7 @@ class RemoteApp:
         self.pages = {}
         self.app_pages = [PageNames.APPS_1, PageNames.APPS_2]
 
-        # Navigation controller
+        # Navigation controller (handles page switching + animations)
         self.nav = Navigation(self.app, self.container, self.icons, self.app_pages)
 
         # ==== STATUS AREA ====
@@ -129,10 +130,10 @@ class RemoteApp:
         apply_hover_effects(self.nav_left, lambda: ("left_chevron", "left_chevron_hover"), self.icons)
         apply_hover_effects(self.nav_right, lambda: ("right_chevron", "right_chevron_hover"), self.icons)
 
-        # Build pages (after navigation set up)
+        # Build pages (Navigation manages showing/hiding/animating them)
         self._rebuild_pages()
 
-        # Start status updates and show first page
+        # Start status (clock/server/weather) and show first page via Navigation
         self.status.start(check_server_status, update_weather)
         self.nav.show_page(PageNames.APPS_1)
 
@@ -169,69 +170,7 @@ class RemoteApp:
         else:
             return (IconKeys.APPS, "apps_hover")
 
-    def _show_page_instant(self, name):
-        for page in self.pages.values():
-            page.place_forget()
-        self.pages[name].place(x=0, y=0, relwidth=1, relheight=1)
-        self.current_page_name = name
-        self.update_nav_arrows()
-
-    def _animate_switch(self, curr_name, next_name, direction):
-        if self.is_animating:
-            return
-        self.is_animating = True
-        curr = self.pages[curr_name]
-        nxt = self.pages[next_name]
-        width = self.container.winfo_width() or self.app.winfo_width() or 800
-
-        # Starting positions and targets
-        if direction == "left":
-            curr_start, curr_end = 0, -width
-            next_start, next_end = width, 0
-        else:  # right (navigating to previous page)
-            curr_start, curr_end = 0, width
-            next_start, next_end = -width, 0
-
-        # Ensure both are placed
-        curr.place(x=curr_start, y=0, relwidth=1, relheight=1)
-        nxt.place(x=next_start, y=0, relwidth=1, relheight=1)
-
-        frames = 24
-        interval_ms = 12
-
-        def tick(i=0):
-            if i >= frames:
-                # Finalize
-                curr.place_forget()
-                nxt.place(x=0, y=0, relwidth=1, relheight=1)
-                self.current_page_name = next_name
-                self.update_nav_arrows()
-                self.is_animating = False
-                return
-            # Easing (ease-in-out): cosine based
-            t = i / frames
-            eased = 0.5 - 0.5 * math.cos(math.pi * t)
-            cx = int(round(curr_start + (curr_end - curr_start) * eased))
-            nx = int(round(next_start + (next_end - next_start) * eased))
-            curr.place(x=cx, y=0, relwidth=1, relheight=1)
-            nxt.place(x=nx, y=0, relwidth=1, relheight=1)
-            self.app.after(interval_ms, lambda: tick(i + 1))
-
-        tick()
-
-    def show_page(self, name):
-        if self.current_page_name in self.app_pages and name in self.app_pages and self.current_page_name != name:
-            ci = self.app_pages.index(self.current_page_name)
-            ni = self.app_pages.index(name)
-            direction = "left" if ni > ci else "right"
-            self._animate_switch(self.current_page_name, name, direction)
-        else:
-            self._show_page_instant(name)
-
-    def update_datetime(self):
-        now = datetime.now()
-        self.date_time_label.config(text=now.strftime("%a, %b %d  %I:%M %p"))
-        self.app.after(1000, self.update_datetime)
+    
 
     def run(self):
         self.app.mainloop()
@@ -276,13 +215,24 @@ class RemoteApp:
                 pass
         # Recreate pages with current scale using tile chunks
         self.pages = {}
-        combined = default_auto_tiles() + auto_tiles()
+        from tiles import combined_tiles_ordered, combined_tile_ids, save_order
+        combined = combined_tiles_ordered()
         cap = max(1, self.apps_rows * self.apps_cols)
         chunks = [combined[i:i+cap] for i in range(0, len(combined), cap)] or [[]]
         # First two chunks map to AppsPage and AppsPage2
-        self.pages[PageNames.APPS_1] = TilesPage(self.container, self.icons, chunks[0] if len(chunks) > 0 else [], self._send_with_result_label, rows=self.apps_rows, cols=self.apps_cols, scale=self.scale)
+        self.pages[PageNames.APPS_1] = TilesPage(
+            self.container, self.icons, chunks[0] if len(chunks) > 0 else [], self._send_with_result_label,
+            rows=self.apps_rows, cols=self.apps_cols, scale=self.scale,
+            on_reorder_range=self._on_page_reorder, base_index=0,
+            on_reorder_global=self._on_global_reorder
+        )
         second = chunks[1] if len(chunks) > 1 else []
-        self.pages[PageNames.APPS_2] = TilesPage(self.container, self.icons, second, self._send_with_result_label, rows=self.apps_rows, cols=self.apps_cols, scale=self.scale)
+        self.pages[PageNames.APPS_2] = TilesPage(
+            self.container, self.icons, second, self._send_with_result_label,
+            rows=self.apps_rows, cols=self.apps_cols, scale=self.scale,
+            on_reorder_range=self._on_page_reorder, base_index=cap,
+            on_reorder_global=self._on_global_reorder
+        )
         self.pages[PageNames.MEDIA] = MediaPage(self.container, self.icons, self._send_with_result_label, self.nav.show_page, scale=self.scale)
         self.pages[PageNames.SETTINGS] = SettingsPage(self.container, self.icons, self._apply_settings, self.nav.show_page, scale=self.scale, refresh_pages=self._rebuild_pages)
         self.pages[PageNames.MACROS] = MacrosPage(self.container, self.icons, self.nav.show_page, self._send_with_result_label, scale=self.scale, refresh_pages=self._rebuild_pages)
@@ -292,7 +242,13 @@ class RemoteApp:
         if len(chunks) > 2:
             for idx, chunk in enumerate(chunks[2:], start=1):
                 name = f"AppsAuto{idx}"
-                self.pages[name] = TilesPage(self.container, self.icons, chunk, self._send_with_result_label, rows=self.apps_rows, cols=self.apps_cols, scale=self.scale)
+                base = cap * (idx + 1)  # after first two chunks
+                self.pages[name] = TilesPage(
+                    self.container, self.icons, chunk, self._send_with_result_label,
+                    rows=self.apps_rows, cols=self.apps_cols, scale=self.scale,
+                    on_reorder_range=self._on_page_reorder, base_index=base,
+                    on_reorder_global=self._on_global_reorder
+                )
         self.nav.set_pages(self.pages)
         # Update app_pages for nav arrows/swipe to include auto pages
         auto_names = [k for k in self.pages.keys() if k.startswith("AppsAuto")] 
@@ -300,4 +256,53 @@ class RemoteApp:
         # Restore previous page if possible
         target = current if current in self.pages else PageNames.APPS_1
         self.nav.show_page(target)
+
+    def _on_page_reorder(self, base_index: int, page_ids: list[str]):
+        try:
+            from tiles import combined_tile_ids, save_order
+            ids = combined_tile_ids()
+            base = int(base_index or 0)
+            n = len(page_ids or [])
+            if n <= 0:
+                return
+            # Guard slice bounds
+            if base < 0:
+                base = 0
+            if base + n > len(ids):
+                n = max(0, len(ids) - base)
+            ids[base:base+n] = page_ids[:n]
+            save_order(ids)
+        except Exception:
+            pass
+
+    def _on_global_reorder(self, src_index: int, dst_index: int):
+        try:
+            from tiles import combined_tile_ids, save_order
+            ids = combined_tile_ids()
+            if not ids:
+                return
+            s = max(0, min(int(src_index), len(ids)-1))
+            d = max(0, min(int(dst_index), len(ids)-1))
+            if s == d:
+                return
+            item = ids.pop(s)
+            ids.insert(d, item)
+            save_order(ids)
+            # Rebuild pages to reflect cross-page move and navigate to target page
+            cap = max(1, self.apps_rows * self.apps_cols)
+            target_page_idx = d // cap
+            self._rebuild_pages()
+            # Map page index -> page name
+            if target_page_idx == 0:
+                target_name = PageNames.APPS_1
+            elif target_page_idx == 1:
+                target_name = PageNames.APPS_2
+            else:
+                target_name = f"AppsAuto{target_page_idx - 1}"
+            try:
+                self.nav.show_page(target_name)
+            except Exception:
+                pass
+        except Exception:
+            pass
 
