@@ -2,3 +2,33 @@
 .env
 !.env.example
 
+# Python bytecode
+*.pyc
+*.pyo
+*.pyd
+__pycache__/
+
+# Python packaging / build
+build/
+dist/
+*.egg-info/
+pip-wheel-metadata/
+
+# Python tooling caches
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+
+# Virtual environments
+.venv/
+venv/
+env/
+ENV/
+.conda/
+.python-version
+
+# IDE / project settings
+.idea/
+.vscode/
+*.code-workspace
